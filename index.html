@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Voidground — Simulación proyectable</title>
+<style>
+  :root{
+    --bg:#02080b; --panel:#06131a; --panel2:#081a22; --line:#12333f; --line2:#1b4a5a;
+    --ink:#e6f6f9; --muted:#93b8c2; --faint:#5f8794;
+    --cyan:#2fd4ee; --cyan-soft:#8fe9f7; --gold:#e9b84c; --orange:#fb7c2c; --red:#ff5d5d;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --serif:Georgia,"Times New Roman",serif;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;background:
+      radial-gradient(1100px 620px at 50% -10%,#0a2b38 0%,transparent 60%),
+      radial-gradient(800px 500px at 90% 110%,#14240f 0%,transparent 55%),
+      var(--bg);
+    color:var(--ink);font-family:var(--sans);line-height:1.45;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,input,select{font:inherit}
+  button{min-height:42px;cursor:pointer}
+  .wrap{max-width:1440px;margin:0 auto;padding:18px 18px 34px}
+
+  /* ---------- encabezado ---------- */
+  header.top{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+  .lede{max-width:760px}
+  .lede h1{font-family:var(--serif);font-weight:500;font-size:clamp(26px,4vw,40px);line-height:1.08;margin:0 0 6px;letter-spacing:.01em}
+  .lede h1 .g{color:var(--gold)}
+  .lede p{margin:0;color:var(--muted);font-size:15px}
+  .lede p b{color:var(--cyan-soft);font-weight:600}
+  .actions{display:flex;flex-wrap:wrap;gap:8px}
+  .btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line2);border-radius:10px;padding:9px 14px;font-size:14px;font-weight:600}
+  .btn:hover{border-color:var(--cyan);color:var(--cyan-soft)}
+  .btn.primary{background:#0b3542;border-color:#1e6d84;color:#d9f7fd}
+  .btn.primary:hover{background:#0e4253}
+
+  /* ---------- pestañas por disciplina ---------- */
+  nav.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+  .tab{flex:1 1 150px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 13px;color:var(--muted)}
+  .tab .t{display:block;font-size:15px;font-weight:700;color:var(--ink)}
+  .tab .s{display:block;font-size:12px;margin-top:2px}
+  .tab[aria-selected="true"]{border-color:var(--cyan);background:#08222c;box-shadow:inset 0 0 0 1px #14586c}
+  .tab[aria-selected="true"] .t{color:var(--cyan-soft)}
+  .tab .badge{float:right}
+
+  .badge{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding:2px 7px;border-radius:999px;border:1px solid;vertical-align:middle;white-space:nowrap}
+  .badge.modelo{color:var(--cyan-soft);border-color:#1e6d84;background:#07242f}
+  .badge.hipotesis{color:#ffd98a;border-color:#7a5c17;background:#241a05}
+  .badge.mixto{color:#ffb38a;border-color:#7a3c17;background:#241105}
+
+  /* ---------- escenario ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:14px;align-items:start}
+  .stage-card{background:#010507;border:1px solid var(--line);border-radius:16px;overflow:hidden;position:relative}
+  .stage-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .stage-head h2{margin:0;font-size:17px;font-weight:700}
+  .stage-head .formula{font-family:var(--mono);font-size:13px;color:var(--gold)}
+  #stage{display:block;width:100%;height:min(68vh,640px);min-height:380px;background:radial-gradient(closest-side at 50% 50%,#06202b 0%,#010507 78%)}
+  .stage-foot{padding:10px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:13.5px}
+  .stage-foot b{color:var(--ink)}
+  .present-caption{display:none}
+  #exitPresent{display:none}
+
+  /* ---------- panel lateral ---------- */
+  .side{display:grid;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .card h3{margin:0 0 8px;font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .card p{margin:0 0 8px;color:var(--muted);font-size:14.5px}
+  .card p:last-child{margin-bottom:0}
+  .card p b{color:var(--ink)}
+  .formula-box{font-family:var(--mono);font-size:14.5px;color:var(--cyan-soft);background:#03141b;border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin:0 0 10px;overflow-wrap:anywhere;line-height:1.6}
+  .formula-box .g{color:var(--gold)} .formula-box .o{color:var(--orange)}
+  #graph{display:block;width:100%;height:210px;background:#03141b;border:1px solid var(--line);border-radius:10px}
+  .graph-cap{font-size:12.5px;color:var(--faint);margin-top:7px}
+  .readouts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ro{background:#03141b;border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+  .ro .k{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .ro .v{display:block;font-family:var(--mono);font-size:17px;color:var(--ink);margin-top:1px}
+  .ro .v.gold{color:var(--gold)} .ro .v.orange{color:var(--orange)} .ro .v.cyan{color:var(--cyan-soft)}
+
+  /* ---------- controles ---------- */
+  .controls{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .controls h3{margin:0 0 12px;font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)}
+  .ctl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 22px}
+  .ctl label{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin-bottom:5px}
+  .ctl label output{font-family:var(--mono);color:var(--gold);font-weight:600}
+  .ctl .hint{font-size:12px;color:var(--faint);margin-top:3px}
+  input[type="range"]{width:100%;height:36px;accent-color:var(--cyan);margin:0}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg button{flex:1 1 auto;background:#03141b;border:1px solid var(--line2);color:var(--muted);border-radius:9px;padding:8px 10px;font-size:13.5px;font-weight:600}
+  .seg button[aria-pressed="true"]{background:#0b3542;color:#d9f7fd;border-color:var(--cyan)}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .toggle-row .btn[aria-pressed="true"]{background:#3a2405;border-color:var(--gold);color:#ffe2a1}
+
+  /* ---------- secuencia de génesis ---------- */
+  .genesis{background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+  .genesis-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .genesis-head h2{margin:0;font-size:17px}
+  .genesis-head .gformula{font-family:var(--mono);color:var(--gold);font-size:13.5px}
+  .stage-now{margin:10px 0 2px;font-size:15px}
+  .stage-now b{color:var(--cyan-soft)}
+  .stage-now .sf{font-family:var(--mono);color:var(--gold);font-size:13.5px;margin-left:8px}
+  .stage-desc{color:var(--muted);font-size:14px;margin:2px 0 8px}
+  .genesis input[type="range"]{width:100%;height:40px;accent-color:var(--gold)}
+  .stage-chips{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px}
+  .stage-chips button{background:#03141b;border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:7px 6px;font-size:12.5px;font-weight:600;line-height:1.3;min-height:44px}
+  .stage-chips button .n{display:block;font-family:var(--mono);color:var(--faint);font-size:11px}
+  .stage-chips button[aria-pressed="true"]{border-color:var(--gold);color:#ffe2a1;background:#241a05}
+  .stage-chips button[aria-pressed="true"] .n{color:var(--gold)}
+  @media (max-width:640px){ .stage-chips{grid-template-columns:repeat(2,1fr)} .stage-chips button:last-child{grid-column:span 2} }
+  body.presenting .genesis{display:none}
+
+  footer.scope{margin-top:16px;border:1px solid #4a3a12;background:#171106;border-radius:14px;padding:13px 16px;color:#e8d9ae;font-size:14px}
+  footer.scope b{color:#ffd98a}
+  footer.scope p{margin:0 0 6px} footer.scope p:last-child{margin:0}
+
+  /* ---------- modo presentación / proyección ---------- */
+  body.presenting{overflow:hidden}
+  body.presenting .wrap{max-width:none;padding:0}
+  body.presenting header.top,body.presenting nav.tabs,body.presenting .side,
+  body.presenting .controls,body.presenting footer.scope,
+  body.presenting .stage-head,body.presenting .stage-foot{display:none}
+  body.presenting .layout{display:block}
+  body.presenting .stage-card{border:0;border-radius:0;height:100dvh}
+  body.presenting #stage{height:100dvh;min-height:0}
+  body.presenting .present-caption{display:block;position:absolute;left:0;right:0;bottom:0;padding:18px 26px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:linear-gradient(transparent,rgba(1,5,7,.92) 45%);pointer-events:none}
+  body.presenting .present-caption .pc-title{font-family:var(--serif);font-size:clamp(24px,4vw,42px);line-height:1.1}
+  body.presenting .present-caption .pc-formula{font-family:var(--mono);color:var(--gold);font-size:clamp(14px,2vw,20px);margin-top:6px}
+  body.presenting #exitPresent{display:block;position:absolute;top:14px;right:14px;z-index:5;background:rgba(6,19,26,.85)}
+
+  @media (max-width:920px){
+    .layout{grid-template-columns:1fr}
+    #stage{height:56vh;min-height:340px}
+    .tab{flex:1 1 44%}
+  }
+  @media (max-width:520px){
+    .wrap{padding:14px 12px 28px}
+    .tab{flex:1 1 44%} .tab .s{font-size:11.5px}
+    .readouts{grid-template-columns:1fr 1fr}
+    #stage{min-height:320px}
+  }
+  @media (prefers-reduced-motion:reduce){ *{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="lede">
+      <h1>La frontera forma el sector: <span class="g">Γ<sub>B</sub>(0) = 1<sub>B</sub></span></h1>
+      <p>Proyecciones observables del núcleo Lean v2, una versión por disciplina. Mueve la frontera <b>L</b> y mira qué cambia en la geometría, en el espectro de la cavidad y en el cociente de sectores. El centro queda vacío porque <b>ningún punto de la superficie lo ocupa</b>, no por un símbolo dibujado.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="btnPresent" type="button">▶ Proyectar a pantalla completa</button>
+      <button class="btn" id="btnPng" type="button">Exportar PNG</button>
+      <button class="btn" id="btnCsv" type="button">Exportar datos (CSV)</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Disciplinas">
+    <button class="tab" role="tab" data-disc="genesis" aria-selected="true" type="button">
+      <span class="badge modelo">MODELO</span><span class="t">Génesis</span><span class="s">Nacimiento desde el protoespaciotiempo</span>
+    </button>
+    <button class="tab" role="tab" data-disc="geometria" aria-selected="false" type="button">
+      <span class="badge modelo">MODELO</span><span class="t">Geometría</span><span class="s">Toro de Clifford en S³</span>
+    </button>
+    <button class="tab" role="tab" data-disc="vacio" aria-selected="false" type="button">
+      <span class="badge hipotesis">HIPÓTESIS</span><span class="t">Vacío cuántico</span><span class="s">Cavidad y presión tipo Casimir</span>
+    </button>
+    <button class="tab" role="tab" data-disc="consciencia" aria-selected="false" type="button">
+      <span class="badge hipotesis">HIPÓTESIS</span><span class="t">Consciencia</span><span class="s">Cociente de estados a sector</span>
+    </button>
+    <button class="tab" role="tab" data-disc="energia" aria-selected="false" type="button">
+      <span class="badge modelo">MODELO</span><span class="t">Energía</span><span class="s">Suma de modos E ∝ 1/L</span>
+    </button>
+    <button class="tab" role="tab" data-disc="forma" aria-selected="false" type="button">
+      <span class="badge mixto">MODELO + HIPÓTESIS</span><span class="t">Forma platónica</span><span class="s">Quiralidad y determinante</span>
+    </button>
+  </nav>
+
+  <section class="genesis" aria-label="Secuencia de génesis del manifold">
+    <div class="genesis-head">
+      <h2>Extracción del fenómeno desde el protoespaciotiempo</h2>
+      <span class="gformula">𝔙<sub>g</sub> = (𝒫, ℬ, ℋ₀, π, 𝔬)</span>
+      <button class="btn primary" id="btnStagePlay" type="button">▶ Reproducir secuencia</button>
+    </div>
+    <p class="stage-now"><b id="stageNowTitle"></b><span class="sf" id="stageNowFormula"></span></p>
+    <p class="stage-desc" id="stageNowDesc"></p>
+    <input type="range" id="ctlStage" min="0" max="4" step="0.01" value="2"
+           aria-label="Etapa de la secuencia, de 0 protoespaciotiempo a 4 proyección observable">
+    <div class="stage-chips" id="stageChips"></div>
+  </section>
+
+  <div class="layout">
+    <section class="stage-card" id="stageCard" aria-label="Proyección de la simulación">
+      <div class="stage-head">
+        <h2 id="stageTitle">Geometría — toro de Clifford</h2>
+        <span class="formula" id="stageFormula">p(u,v) = (cos u, sin u, cos v, sin v)/√2 ∈ S³</span>
+      </div>
+      <canvas id="stage" aria-label="Lienzo de la simulación"></canvas>
+      <div class="present-caption" aria-hidden="true">
+        <div class="pc-title" id="pcTitle"></div>
+        <div class="pc-formula" id="pcFormula"></div>
+      </div>
+      <button class="btn" id="exitPresent" type="button">Salir de proyección ✕</button>
+      <div class="stage-foot" id="stageFoot"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h3>Qué estás viendo <span class="badge modelo" id="infoBadge">MODELO</span></h3>
+        <div class="formula-box" id="infoFormula"></div>
+        <div id="infoText"></div>
+      </section>
+
+      <section class="card">
+        <h3>Gráfica de la disciplina</h3>
+        <canvas id="graph" aria-label="Gráfica asociada"></canvas>
+        <p class="graph-cap" id="graphCap"></p>
+      </section>
+
+      <section class="card">
+        <h3>Lecturas en vivo</h3>
+        <div class="readouts">
+          <div class="ro"><span class="k">Frontera L</span><span class="v gold" id="roL">1.00</span></div>
+          <div class="ro"><span class="k">Γ_B(0)</span><span class="v cyan" id="roGamma">1_B</span></div>
+          <div class="ro"><span class="k">Modo E₁ ∝ 1/L</span><span class="v cyan" id="roE1">1.00</span></div>
+          <div class="ro"><span class="k">Presión ∝ 1/L⁴</span><span class="v orange" id="roP">1.00</span></div>
+          <div class="ro"><span class="k">Sectores del cociente</span><span class="v" id="roSec">8</span></div>
+          <div class="ro"><span class="k">det (quiralidad)</span><span class="v orange" id="roDet">+1</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="controls" aria-label="Controles de la simulación">
+    <h3>Controles — la frontera manda</h3>
+    <div class="ctl-grid">
+      <div class="ctl">
+        <label for="ctlL">Frontera B · separación L <output id="outL">1.00</output></label>
+        <input type="range" id="ctlL" min="0.5" max="2.5" step="0.01" value="1">
+        <div class="hint">En L = 1 el toro es el de Clifford exacto. Al mover L cambia el balance entre los dos círculos y todo el espectro.</div>
+      </div>
+      <div class="ctl">
+        <label for="ctlSpeed">Velocidad de rotación 4D <output id="outSpeed">1.0×</output></label>
+        <input type="range" id="ctlSpeed" min="0" max="2.5" step="0.05" value="1">
+        <div class="hint">Rotación en los planos XW e YZ de ℝ⁴ antes de proyectar.</div>
+      </div>
+      <div class="ctl">
+        <label for="ctlN">Modo de cavidad n <output id="outN">n = 2</output></label>
+        <input type="range" id="ctlN" min="1" max="6" step="1" value="2">
+        <div class="hint">Modo destacado sin(nπx/L), con energía Eₙ ∝ n/L.</div>
+      </div>
+      <div class="ctl">
+        <label>Proyección</label>
+        <div class="seg" role="group" aria-label="Tipo de proyección">
+          <button type="button" data-proj="estereo" aria-pressed="true">Estereográfica</button>
+          <button type="button" data-proj="cenital" aria-pressed="false">Cenital</button>
+          <button type="button" data-proj="inclinada" aria-pressed="false">Inclinada</button>
+        </div>
+        <div class="hint">Cenital: el mandala toroidal visto desde arriba. Inclinada: el toroide con volumen.</div>
+      </div>
+      <div class="ctl">
+        <label>Espejo y pausa</label>
+        <div class="toggle-row">
+          <button class="btn" id="btnMirror" type="button" aria-pressed="false">Espejo quiral (x → −x)</button>
+          <button class="btn" id="btnPause" type="button" aria-pressed="false">Pausar</button>
+        </div>
+        <div class="hint">El espejo invierte el signo del determinante: det pasa de +1 a −1 sin deformar la forma.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="scope">
+    <p><b>Alcance honesto.</b> Esto es un modelo de juguete observable construido desde el núcleo Lean v2: lo que Lean prueba es el núcleo formal —el cociente State/≈ₛ ≅ Sector, el álgebra de Γ con acumulación de fronteras, la cavidad finita donde la frontera mueve la suma de modos y la quiralidad con determinante entero— bajo las hipótesis etiquetadas A1–A3. Las lecturas de vacío cuántico y consciencia son <b>hipótesis de interpretación</b>, no consecuencias probadas.</p>
+    <p>En particular, la gráfica 1/L⁴ reproduce la escala de la presión de Casimir entre placas ideales como referencia física conocida; <b>no es una prueba de Casimir desde Voidground</b> ni una medición. Unidades normalizadas (ħ = c = 1) salvo donde se escribe la fórmula completa.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var SQ2 = Math.sqrt(2);
+  var state = {
+    disc: "genesis", L: 1, speed: 1, n: 2, proj: "estereo",
+    mirror: false, paused: false, t: 0, stage: 2, stagePlaying: false
+  };
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+    state.paused = true;
+  }
+
+  var stage = document.getElementById("stage");
+  var graph = document.getElementById("graph");
+  var sctx = stage.getContext("2d");
+  var gctx = graph.getContext("2d");
+  var W = 0, H = 0, GW = 0, GH = 0, DPR = 1;
+
+  function fit(canvas, ctx){
+    var r = canvas.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(50, Math.round(r.width * DPR));
+    canvas.height = Math.max(50, Math.round(r.height * DPR));
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    return {w:r.width, h:r.height};
+  }
+  function resize(){
+    var a = fit(stage, sctx); W = a.w; H = a.h;
+    var b = fit(graph, gctx); GW = b.w; GH = b.h;
+  }
+  window.addEventListener("resize", resize);
+
+  /* ============ matemáticas base ============ */
+  // Toro generalizado en S3: en L=1 es el toro de Clifford exacto.
+  function torusPoint(u, v, L){
+    var d = Math.sqrt(L*L + 1);
+    return [L*Math.cos(u)/d, L*Math.sin(u)/d, Math.cos(v)/d, Math.sin(v)/d];
+  }
+  function rot4(p, a, b){
+    var x=p[0], y=p[1], z=p[2], w=p[3];
+    var ca=Math.cos(a), sa=Math.sin(a), cb=Math.cos(b), sb=Math.sin(b);
+    var x1 = x*ca - w*sa, w1 = x*sa + w*ca;      // plano XW
+    var y1 = y*cb - z*sb, z1 = y*sb + z*cb;      // plano YZ
+    return [x1, y1, z1, w1];
+  }
+  // Proyecta un punto 4D ya rotado a 2D. Devuelve [px, py, profundidad]
+  function project(p, cx, cy, scale){
+    var x = state.mirror ? -p[0] : p[0], y=p[1], z=p[2], w=p[3];
+    if (state.proj === "cenital"){
+      return [cx + x*scale*1.55, cy + y*scale*1.55, z];
+    }
+    // estereográfica S3 -> R3 (denominador regularizado para visualización)
+    var f = 1/(1.28 - w);
+    var X = x*f, Y = y*f, Z = z*f;
+    if (state.proj === "inclinada"){
+      var th = 1.12, c=Math.cos(th), s=Math.sin(th);
+      var Y2 = Y*c - Z*s, Z2 = Y*s + Z*c;
+      return [cx + X*scale*0.74, cy + Y2*scale*0.74, Z2];
+    }
+    // estereográfica con leve inclinación para dar volumen
+    var th2 = 0.42, c2=Math.cos(th2), s2=Math.sin(th2);
+    var Y3 = Y*c2 - Z*s2, Z3 = Y*s2 + Z*c2;
+    return [cx + X*scale*0.74, cy + Y3*scale*0.74, Z3];
+  }
+  function sectorsFor(L){ return Math.max(4, Math.min(24, Math.round(8*L))); }
+
+  /* ============ dibujo del toro ============ */
+  function drawTorus(ctx, cx, cy, scale, opts){
+    opts = opts || {};
+    var a = state.t*0.55, b = state.t*0.34;
+    var NU = 96, NV = 48, i, j, u, v, p, q;
+    // círculos v = const (familia cian)
+    for (j=0;j<NV;j+=2){
+      v = j/NV*Math.PI*2;
+      ctx.beginPath();
+      for (i=0;i<=NU;i++){
+        u = i/NU*Math.PI*2;
+        p = project(rot4(torusPoint(u,v,state.L),a,b),cx,cy,scale);
+        if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      var glow = 0.16 + 0.30*(0.5+0.5*Math.sin(v + state.t*0.8));
+      ctx.strokeStyle = "rgba(47,212,238,"+(glow*(opts.alpha||1)).toFixed(3)+")";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // círculos u = const (familia tenue)
+    for (i=0;i<NU;i+=4){
+      u = i/NU*Math.PI*2;
+      ctx.beginPath();
+      for (j=0;j<=NV;j++){
+        v = j/NV*Math.PI*2;
+        p = project(rot4(torusPoint(u,v,state.L),a,b),cx,cy,scale);
+        if (j===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      ctx.strokeStyle = "rgba(143,233,247,"+(0.13*(opts.alpha||1)).toFixed(3)+")";
+      ctx.stroke();
+    }
+    if (opts.boundary !== false){
+      // La frontera B: círculo dorado v = v0(t) que al cerrarse forma el sector.
+      var v0 = state.t*0.45;
+      ctx.beginPath();
+      for (i=0;i<=NU;i++){
+        u = i/NU*Math.PI*2;
+        p = project(rot4(torusPoint(u,v0,state.L),a,b),cx,cy,scale);
+        if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      ctx.strokeStyle = "rgba(233,184,76,0.95)";
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = "rgba(233,184,76,0.8)"; ctx.shadowBlur = 12;
+      ctx.stroke(); ctx.shadowBlur = 0;
+      // segundo anillo de frontera, acumulado (join de fronteras)
+      ctx.beginPath();
+      for (i=0;i<=NU;i++){
+        u = i/NU*Math.PI*2;
+        q = project(rot4(torusPoint(u,v0+Math.PI,state.L),a,b),cx,cy,scale);
+        if (i===0) ctx.moveTo(q[0],q[1]); else ctx.lineTo(q[0],q[1]);
+      }
+      ctx.strokeStyle = "rgba(233,184,76,0.35)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    if (opts.vertex !== false){
+      // Vértice distinguido (naranja): un punto marcado y su órbita.
+      ctx.beginPath();
+      for (i=0;i<=60;i++){
+        var tt = state.t - i*0.045;
+        p = project(rot4(torusPoint(tt*0.9, tt*0.62, state.L), tt*0.55, tt*0.34), cx, cy, scale);
+        if (i===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]);
+      }
+      ctx.strokeStyle = "rgba(251,124,44,0.55)"; ctx.lineWidth = 1.6; ctx.stroke();
+      p = project(rot4(torusPoint(state.t*0.9, state.t*0.62, state.L), a, b), cx, cy, scale);
+      ctx.beginPath(); ctx.arc(p[0],p[1],5,0,Math.PI*2);
+      ctx.fillStyle = "#fb7c2c"; ctx.shadowColor="rgba(251,124,44,.9)"; ctx.shadowBlur=14;
+      ctx.fill(); ctx.shadowBlur=0;
+    }
+    if (opts.flux){
+      // Flujo de energía: partículas que recorren u, más rápido si L es pequeño.
+      var vel = 0.9/state.L;
+      for (var k=0;k<70;k++){
+        var uu = (k/70)*Math.PI*2 + state.t*vel;
+        var vv = (k%7)/7*Math.PI*2 + Math.sin(k*12.9898)*0.4;
+        p = project(rot4(torusPoint(uu,vv,state.L),a,b),cx,cy,scale);
+        var amp = Math.abs(Math.sin(state.n*Math.PI*((uu%(Math.PI*2))/(Math.PI*2))));
+        ctx.beginPath(); ctx.arc(p[0],p[1],1.4+2.4*amp,0,Math.PI*2);
+        ctx.fillStyle = "rgba(255,190,90,"+(0.35+0.6*amp).toFixed(3)+")";
+        ctx.fill();
+      }
+    }
+  }
+
+  function label(ctx, text, x, y, color, size, align){
+    ctx.font = "600 "+(size||13)+"px ui-monospace,Menlo,monospace";
+    ctx.fillStyle = color; ctx.textAlign = align||"center"; ctx.textBaseline="middle";
+    ctx.fillText(text, x, y);
+  }
+
+  /* ============ vistas por disciplina ============ */
+  function viewGeometria(ctx){
+    var scale = Math.min(W,H)*0.34;
+    drawTorus(ctx, W/2, H/2, scale, {});
+    label(ctx, "frontera B (dorado)", W/2, 26, "#e9b84c", 13);
+    label(ctx, "centro vacío: ningún punto de la superficie lo ocupa", W/2, H-24, "#93b8c2", 12.5);
+    label(ctx, "Γ_B(0) = 1_B", W/2, H/2, "rgba(143,233,247,0.85)", 15);
+  }
+
+  function viewVacio(ctx){
+    // toro tenue de fondo + cavidad entre placas
+    drawTorus(ctx, W/2, H/2, Math.min(W,H)*0.40, {alpha:0.35, boundary:false, vertex:false});
+    var half = (0.16 + 0.13*state.L) * W;         // semiancho visual de la cavidad
+    var x0 = W/2 - half, x1 = W/2 + half;
+    var yTop = H*0.16, yBot = H*0.84, yMid = H/2, ampMax = H*0.30;
+    // placas
+    ctx.fillStyle = "rgba(233,184,76,0.9)";
+    ctx.fillRect(x0-5, yTop, 5, yBot-yTop);
+    ctx.fillRect(x1, yTop, 5, yBot-yTop);
+    label(ctx, "placa", x0-8, yTop-16, "#e9b84c", 12, "right");
+    label(ctx, "placa", x1+8, yTop-16, "#e9b84c", 12, "left");
+    // flechas de presión hacia adentro, longitud ∝ 1/L^4 (acotada)
+    var pLen = Math.min(64, 26/Math.pow(state.L,4));
+    ctx.strokeStyle = "#fb7c2c"; ctx.fillStyle="#fb7c2c"; ctx.lineWidth=2;
+    [-1,1].forEach(function(s){
+      var xa = s<0 ? x0-pLen-14 : x1+pLen+14, xb = s<0 ? x0-12 : x1+12;
+      [0.32,0.5,0.68].forEach(function(f){
+        var y = H*f;
+        ctx.beginPath(); ctx.moveTo(xa,y); ctx.lineTo(xb,y); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(xb,y); ctx.lineTo(xb - s*8, y-4); ctx.lineTo(xb - s*8, y+4);
+        ctx.closePath(); ctx.fill();
+      });
+    });
+    label(ctx, "P ∝ 1/L⁴", W/2, yTop-16, "#fb7c2c", 13);
+    // modos sin(nπx/L): se dibujan n=1..4, destacado el elegido
+    for (var n=1;n<=4;n++){
+      var sel = (n===state.n);
+      ctx.beginPath();
+      for (var i=0;i<=160;i++){
+        var f = i/160, x = x0 + f*(x1-x0);
+        var y = yMid - Math.sin(n*Math.PI*f)*Math.cos(state.t*2.2*n/state.L)*ampMax/(0.7+0.45*n);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle = sel ? "rgba(47,212,238,0.98)" : "rgba(47,212,238,0.28)";
+      ctx.lineWidth = sel ? 2.6 : 1.2;
+      if (sel){ ctx.shadowColor="rgba(47,212,238,.8)"; ctx.shadowBlur=10; }
+      ctx.stroke(); ctx.shadowBlur=0;
+      // nodos del modo elegido
+      if (sel){
+        for (var m=0;m<=n;m++){
+          var nx = x0 + (m/n)*(x1-x0);
+          ctx.beginPath(); ctx.arc(nx,yMid,4,0,Math.PI*2);
+          ctx.fillStyle="#e9b84c"; ctx.fill();
+        }
+      }
+    }
+    ctx.strokeStyle="rgba(147,184,194,0.35)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x0,yMid); ctx.lineTo(x1,yMid); ctx.stroke();
+    // cota L
+    ctx.strokeStyle="#e9b84c"; ctx.beginPath();
+    ctx.moveTo(x0,yBot+18); ctx.lineTo(x1,yBot+18); ctx.stroke();
+    [x0,x1].forEach(function(x){ ctx.beginPath(); ctx.moveTo(x,yBot+12); ctx.lineTo(x,yBot+24); ctx.stroke(); });
+    label(ctx, "L = "+state.L.toFixed(2), W/2, yBot+36, "#e9b84c", 13);
+    label(ctx, "sin("+state.n+"πx/L) · E"+state.n+" ∝ "+state.n+"/L = "+(state.n/state.L).toFixed(2),
+          W/2, 26, "#8fe9f7", 13);
+  }
+
+  // puntos de estado deterministas (sin azar en cada frame)
+  var statePts = [];
+  (function(){
+    for (var i=0;i<144;i++){
+      var gx = i%12, gy = Math.floor(i/12);
+      var jx = Math.sin(i*12.9898)*0.5, jy = Math.cos(i*78.233)*0.5;
+      statePts.push({gx:(gx+0.5+jx*0.7)/12, gy:(gy+0.5+jy*0.7)/12, i:i});
+    }
+  })();
+  function sectorColor(s, k){
+    var hue = 185 + (s/Math.max(1,k-1))*55;      // cian -> dorado
+    return "hsl("+hue+",90%,"+(58+ (s%3)*7)+"%)";
+  }
+  function viewConsciencia(ctx){
+    var k = sectorsFor(state.L);
+    var m = 0.5 + 0.5*Math.sin(state.t*0.55);    // morfismo estados -> sector
+    m = m*m*(3-2*m);
+    var cx=W/2, cy=H/2, R=Math.min(W,H)*0.36;
+    var gw=Math.min(W*0.78, 620), gh=Math.min(H*0.66, 460);
+    // anillo de sectores (representantes del cociente)
+    for (var s=0;s<k;s++){
+      var ang = s/k*Math.PI*2 - Math.PI/2;
+      var rx = cx + Math.cos(ang)*R, ry = cy + Math.sin(ang)*R*0.82;
+      ctx.beginPath(); ctx.arc(rx,ry,10,0,Math.PI*2);
+      ctx.strokeStyle = sectorColor(s,k); ctx.lineWidth=2; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.ellipse(cx,cy,R,R*0.82,0,0,Math.PI*2);
+    ctx.strokeStyle="rgba(233,184,76,0.4)"; ctx.lineWidth=1.4; ctx.stroke();
+    statePts.forEach(function(pt){
+      var sx = cx + (pt.gx-0.5)*gw, sy = cy + (pt.gy-0.5)*gh;
+      var sec = Math.floor(((Math.atan2(pt.gy-0.5, pt.gx-0.5)+Math.PI)/(Math.PI*2))*k)%k;
+      var ang = sec/k*Math.PI*2 - Math.PI/2;
+      var tx = cx + Math.cos(ang)*R, ty = cy + Math.sin(ang)*R*0.82;
+      var x = sx+(tx-sx)*m, y = sy+(ty-sy)*m;
+      if (m>0.03 && m<0.97){
+        ctx.beginPath(); ctx.moveTo(sx,sy); ctx.lineTo(x,y);
+        ctx.strokeStyle="rgba(47,212,238,0.10)"; ctx.lineWidth=1; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(x,y,3.1,0,Math.PI*2);
+      ctx.fillStyle = sectorColor(sec,k); ctx.fill();
+    });
+    label(ctx, "144 estados  —≈ₛ→  "+k+" sectores", cx, 28, "#8fe9f7", 14);
+    label(ctx, "State / ≈ₛ  ≅  Sector", cx, cy, "rgba(233,184,76,0.95)", 16);
+    label(ctx, m<0.5 ? "antes del cociente: cada estado por separado"
+                     : "después del cociente: solo queda la clase (el sector)",
+          cx, H-24, "#93b8c2", 12.5);
+  }
+
+  function viewEnergia(ctx){
+    var scale = Math.min(W,H)*0.34;
+    drawTorus(ctx, W/2, H/2, scale, {flux:true});
+    var sum = 0; for (var n=1;n<=6;n++) sum += n/state.L;
+    label(ctx, "Σₙ₌₁⁶ Eₙ = 21/L = "+sum.toFixed(2)+"  (unidades normalizadas)", W/2, 26, "#ffbe5a", 13.5);
+    label(ctx, "L pequeño → modos rápidos y energía alta · L grande → espectro blando",
+          W/2, H-24, "#93b8c2", 12.5);
+  }
+
+  var TETRA = [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]];
+  var TETRA_EDGES = [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]];
+  var TETRA_FACES = [[0,1,2],[0,1,3],[0,2,3],[1,2,3]];
+  function tetraVolume(){
+    // volumen orientado del tetraedro regular (con espejo si aplica)
+    var v = TETRA.map(function(p){ return [state.mirror?-p[0]:p[0], p[1], p[2]]; });
+    var a=v[1].map(function(c,i){return c-v[0][i];});
+    var b=v[2].map(function(c,i){return c-v[0][i];});
+    var c=v[3].map(function(cc,i){return cc-v[0][i];});
+    var det = a[0]*(b[1]*c[2]-b[2]*c[1]) - a[1]*(b[0]*c[2]-b[2]*c[0]) + a[2]*(b[0]*c[1]-b[1]*c[0]);
+    return det/6;
+  }
+  function viewForma(ctx){
+    drawTorus(ctx, W/2, H/2, Math.min(W,H)*0.42, {alpha:0.4, boundary:true, vertex:false});
+    var cx=W/2, cy=H/2, S=Math.min(W,H)*0.26;
+    var ay=state.t*0.5, ax=0.55+0.25*Math.sin(state.t*0.3);
+    var pts = TETRA.map(function(p){
+      var x=(state.mirror?-p[0]:p[0])/SQ2, y=p[1]/SQ2, z=p[2]/SQ2;
+      var x1=x*Math.cos(ay)+z*Math.sin(ay), z1=-x*Math.sin(ay)+z*Math.cos(ay);
+      var y1=y*Math.cos(ax)-z1*Math.sin(ax), z2=y*Math.sin(ax)+z1*Math.cos(ax);
+      return [cx+x1*S, cy+y1*S, z2];
+    });
+    TETRA_FACES.forEach(function(f,idx){
+      ctx.beginPath();
+      f.forEach(function(vi,j){ if(j===0)ctx.moveTo(pts[vi][0],pts[vi][1]); else ctx.lineTo(pts[vi][0],pts[vi][1]); });
+      ctx.closePath();
+      ctx.fillStyle = "rgba(47,212,238,"+(0.05+0.035*idx)+")"; ctx.fill();
+    });
+    TETRA_EDGES.forEach(function(e){
+      ctx.beginPath(); ctx.moveTo(pts[e[0]][0],pts[e[0]][1]); ctx.lineTo(pts[e[1]][0],pts[e[1]][1]);
+      ctx.strokeStyle="rgba(143,233,247,0.9)"; ctx.lineWidth=2; ctx.stroke();
+    });
+    var names=["A","B","C","D"];
+    pts.forEach(function(p,i){
+      ctx.beginPath(); ctx.arc(p[0],p[1],6,0,Math.PI*2);
+      ctx.fillStyle = i===0 ? "#fb7c2c" : "#e9b84c"; ctx.fill();
+      label(ctx, names[i], p[0]+14, p[1]-10, "#e6f6f9", 14);
+    });
+    var vol = tetraVolume();
+    label(ctx, "det = "+(state.mirror?"−1":"+1")+"  ·  volumen orientado V = "+vol.toFixed(2),
+          cx, 28, state.mirror?"#fb7c2c":"#8fe9f7", 14);
+    label(ctx, state.mirror ? "imagen especular: misma forma, orientación invertida"
+                            : "forma original: activa el espejo quiral y mira el signo",
+          cx, H-24, "#93b8c2", 12.5);
+  }
+
+  function clamp01(x){ return Math.max(0, Math.min(1, x)); }
+  function smooth(a,b,x){ var t=clamp01((x-a)/(b-a)); return t*t*(3-2*t); }
+
+  var STAGES = [
+    {name:"Protoespaciotiempo", formula:"protoespaciotiempo: aún sin B, sin sector, sin espectro",
+     desc:"Etapa 0 — Protoespaciotiempo: el fondo del que todo se extrae. Todavía no hay frontera, nada distingue un adentro de un afuera: no hay sector ni modos que contar."},
+    {name:"Frontera", formula:"Γ_B : la frontera se extrae y se cierra",
+     desc:"Etapa 1 — Frontera: del protoespaciotiempo se extrae una frontera y el anillo dorado se cierra, distinguiendo un interior. Γ_B es ese acto de extracción y formación, no un objeto previo."},
+    {name:"Sector", formula:"Γ_B(0) = 1_B · nace el sector",
+     desc:"Etapa 2 — Sector: al cerrarse la frontera, nace el fenómeno con identidad propia, 1_B. Lo extraído del protoespaciotiempo ya es un manifold con nombre."},
+    {name:"Modos", formula:"sin(nπx/L) · Eₙ ∝ n/L",
+     desc:"Etapa 3 — Modos: el sector recién nacido admite modos propios. El espectro aparece porque la frontera selecciona qué puede oscilar dentro de lo extraído."},
+    {name:"Proyección observable", formula:"π_obs : 𝔙_g → mundo observable",
+     desc:"Etapa 4 — Proyección observable: lo nacido del protoespaciotiempo se proyecta π_obs sobre el plano observable y deja su sombra —del toro de Clifford a la sombra esférica que medimos."}
+  ];
+
+  function viewGenesis(ctx){
+    var s = state.stage, cx = W/2;
+    var projA = smooth(3,4,s), modesA = smooth(2,3,s);
+    var cy = H/2 - projA*H*0.17;
+    var scale = Math.min(W,H)*(0.34 - 0.05*projA);
+    // fluctuaciones del vacío: visibles al inicio, absorbidas por la estructura
+    var vacA = 1 - smooth(0.4,2.2,s);
+    if (vacA > 0.02){
+      for (var i=0;i<110;i++){
+        var px = ((Math.sin(i*127.1)*43758.5)%1+1)%1, py = ((Math.cos(i*311.7)*12543.8)%1+1)%1;
+        var tw = 0.35 + 0.65*Math.abs(Math.sin(state.t*1.4 + i*1.7));
+        ctx.beginPath(); ctx.arc(px*W, py*H, 1.3, 0, Math.PI*2);
+        ctx.fillStyle = "rgba(143,233,247,"+(0.5*vacA*tw).toFixed(3)+")"; ctx.fill();
+      }
+    }
+    // toro emergiendo
+    var torusA = 0.10 + 0.90*smooth(0.5,2,s);
+    drawTorus(ctx, cx, cy, scale, {alpha:torusA, boundary:s>1.45, vertex:s>1.8, flux:modesA>0.45});
+    // arco de frontera cerrándose (etapa 1)
+    var arc = clamp01((s-0.25)/1.15);
+    if (s>0.25 && s<=1.55){
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, scale*1.02, scale*0.86, 0, -Math.PI/2, -Math.PI/2 + arc*Math.PI*2);
+      ctx.strokeStyle="rgba(233,184,76,0.95)"; ctx.lineWidth=3;
+      ctx.shadowColor="rgba(233,184,76,.85)"; ctx.shadowBlur=14; ctx.stroke(); ctx.shadowBlur=0;
+      var ea = -Math.PI/2 + arc*Math.PI*2;
+      ctx.beginPath(); ctx.arc(cx+Math.cos(ea)*scale*1.02, cy+Math.sin(ea)*scale*0.86, 5, 0, Math.PI*2);
+      ctx.fillStyle="#fb7c2c"; ctx.fill();
+    }
+    // identidad del sector: pulso al cerrarse
+    var idA = smooth(1.7,2.1,s) * (1-projA*0.4);
+    if (idA > 0.03){
+      var pulse = 1 + 0.05*Math.sin(state.t*2.4);
+      ctx.beginPath(); ctx.ellipse(cx,cy,scale*1.08*pulse,scale*0.90*pulse,0,0,Math.PI*2);
+      ctx.strokeStyle="rgba(233,184,76,"+(0.45*idA).toFixed(3)+")"; ctx.lineWidth=1.6; ctx.stroke();
+      label(ctx, "Γ_B(0) = 1_B", cx, cy, "rgba(255,226,161,"+(0.95*idA).toFixed(3)+")", 17);
+    }
+    // espectro: barras de modos a la derecha
+    if (modesA > 0.03){
+      var bx = W-118, by = H*0.72, bw = 13;
+      for (var n=1;n<=6;n++){
+        var hgt = (n/state.L)/6 * H*0.34 * modesA;
+        ctx.fillStyle = n===state.n ? "rgba(251,124,44,0.95)" : "rgba(47,212,238,0.75)";
+        ctx.fillRect(bx+(n-1)*(bw+4), by-hgt, bw, hgt);
+      }
+      label(ctx, "Eₙ ∝ n/L", bx+46, by+18, "#8fe9f7", 12);
+    }
+    // proyección pi_obs: plano observable + sombra esférica
+    if (projA > 0.03){
+      var py2 = H*0.80, pw = Math.min(W*0.72, 640);
+      ctx.beginPath();
+      ctx.moveTo(cx-pw/2, py2+34); ctx.lineTo(cx-pw/2+54, py2-16);
+      ctx.lineTo(cx+pw/2-54, py2-16); ctx.lineTo(cx+pw/2, py2+34); ctx.closePath();
+      ctx.fillStyle="rgba(10,43,56,"+(0.55*projA).toFixed(3)+")"; ctx.fill();
+      ctx.strokeStyle="rgba(47,212,238,"+(0.65*projA).toFixed(3)+")"; ctx.lineWidth=1.4; ctx.stroke();
+      // rayos de proyección
+      ctx.strokeStyle="rgba(233,184,76,"+(0.4*projA).toFixed(3)+")"; ctx.lineWidth=1;
+      [-0.8,-0.4,0,0.4,0.8].forEach(function(f){
+        ctx.beginPath(); ctx.moveTo(cx+f*scale*1.1, cy+scale*0.55);
+        ctx.lineTo(cx+f*pw*0.34, py2+8); ctx.stroke();
+      });
+      // sombra: del toro a la esfera observable (disco con anillo)
+      var sr = scale*0.62;
+      ctx.beginPath(); ctx.ellipse(cx, py2+9, sr, sr*0.34, 0, 0, Math.PI*2);
+      ctx.fillStyle="rgba(1,5,7,"+(0.9*projA).toFixed(3)+")"; ctx.fill();
+      ctx.strokeStyle="rgba(143,233,247,"+(0.9*projA).toFixed(3)+")"; ctx.lineWidth=2; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx, py2+9, sr*0.45, sr*0.15, 0, 0, Math.PI*2);
+      ctx.strokeStyle="rgba(233,184,76,"+(0.85*projA).toFixed(3)+")"; ctx.stroke();
+      label(ctx, "π_obs ↓", cx+pw/2-30, (cy+py2)/2, "rgba(233,184,76,"+projA.toFixed(3)+")", 15);
+      label(ctx, "plano observable · sombra del manifold", cx, py2+52, "rgba(147,184,194,"+projA.toFixed(3)+")", 12.5);
+    }
+    var idx = Math.round(s), st = STAGES[idx];
+    label(ctx, "Etapa "+idx+" · "+st.name, cx, 28, "#8fe9f7", 15);
+    label(ctx, st.formula, cx, 52, "#e9b84c", 13);
+    if (s < 0.5) label(ctx, "protoespaciotiempo · sin frontera · sin modos · sin sector", cx, H-24, "#93b8c2", 12.5);
+  }
+
+  var VIEWS = { genesis:viewGenesis, geometria:viewGeometria, vacio:viewVacio, consciencia:viewConsciencia,
+                energia:viewEnergia, forma:viewForma };
+
+  /* ============ gráficas ============ */
+  function axes(ctx, x0,y0,x1,y1, xlabel, ylabel){
+    ctx.strokeStyle="rgba(147,184,194,0.5)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0,y1); ctx.lineTo(x1,y1); ctx.stroke();
+    label(ctx, ylabel, x0+4, y0-9, "#93b8c2", 11, "left");
+    label(ctx, xlabel, x1, y1+16, "#93b8c2", 11, "right");
+  }
+  function curve(ctx, x0,y0,x1,y1, fn, color, dashed, ymax){
+    ctx.beginPath();
+    for (var i=0;i<=120;i++){
+      var L = 0.5 + (i/120)*2;
+      var val = Math.min(fn(L), ymax);
+      var x = x0 + (L-0.5)/2*(x1-x0);
+      var y = y1 - (val/ymax)*(y1-y0);
+      if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=color; ctx.lineWidth=2.2;
+    ctx.setLineDash(dashed?[5,4]:[]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function marker(ctx, x0,y0,x1,y1, val, ymax, color, text){
+    var x = x0 + (state.L-0.5)/2*(x1-x0);
+    var y = y1 - (Math.min(val,ymax)/ymax)*(y1-y0);
+    ctx.strokeStyle="rgba(233,184,76,0.55)"; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,y0); ctx.lineTo(x,y1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y,5,0,Math.PI*2); ctx.fillStyle=color; ctx.fill();
+    label(ctx, text, Math.min(x+8,x1-4), Math.max(y-12,y0+8), color, 11.5, x>x1-90?"right":"left");
+  }
+  function drawGraph(){
+    var ctx=gctx;
+    ctx.clearRect(0,0,GW,GH);
+    var x0=44,y0=26,x1=GW-16,y1=GH-34;
+    var d=state.disc;
+    if (d==="genesis"){
+      axes(ctx,x0,y0,x1,y1,"etapa 0→4","emergencia");
+      var series=[
+        [function(s){return smooth(0.25,1.4,s);},"#e9b84c","frontera"],
+        [function(s){return smooth(1.7,2.1,s);},"#ffe2a1","sector 1_B"],
+        [function(s){return smooth(2,3,s);},"#2fd4ee","modos"],
+        [function(s){return smooth(3,4,s);},"#fb7c2c","π_obs"]
+      ];
+      series.forEach(function(sr,si){
+        ctx.beginPath();
+        for (var i=0;i<=120;i++){
+          var sv=(i/120)*4, x=x0+(sv/4)*(x1-x0), y=y1-sr[0](sv)*(y1-y0);
+          if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        }
+        ctx.strokeStyle=sr[1]; ctx.lineWidth=2.2; ctx.stroke();
+        label(ctx,sr[2],x0+8,y0+12+si*16,sr[1],11,"left");
+      });
+      var mx=x0+(state.stage/4)*(x1-x0);
+      ctx.strokeStyle="rgba(233,184,76,0.7)"; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(mx,y0); ctx.lineTo(mx,y1); ctx.stroke();
+      for (var k=0;k<=4;k++) label(ctx,String(k),x0+(k/4)*(x1-x0),y1+16,"#5f8794",11);
+    } else if (d==="geometria"){
+      axes(ctx,x0,y0,x1,y1,"L","radios r₁, r₂");
+      curve(ctx,x0,y0,x1,y1,function(L){return L/Math.sqrt(L*L+1);},"#2fd4ee",false,1);
+      curve(ctx,x0,y0,x1,y1,function(L){return 1/Math.sqrt(L*L+1);},"#e9b84c",false,1);
+      marker(ctx,x0,y0,x1,y1,state.L/Math.sqrt(state.L*state.L+1),1,"#2fd4ee",
+             "r₁="+ (state.L/Math.sqrt(state.L*state.L+1)).toFixed(2));
+      label(ctx,"r₁ = L/√(L²+1)",x1-4,y0+10,"#2fd4ee",11,"right");
+      label(ctx,"r₂ = 1/√(L²+1)",x1-4,y0+26,"#e9b84c",11,"right");
+      label(ctx,"r₁²+r₂² = 1 siempre (S³)",x0+6,y1-12,"#93b8c2",11,"left");
+    } else if (d==="vacio"){
+      axes(ctx,x0,y0,x1,y1,"L","P, E₁ (norm.)");
+      curve(ctx,x0,y0,x1,y1,function(L){return 1/Math.pow(L,4);},"#fb7c2c",false,4);
+      curve(ctx,x0,y0,x1,y1,function(L){return 1/L;},"#2fd4ee",true,4);
+      marker(ctx,x0,y0,x1,y1,1/Math.pow(state.L,4),4,"#fb7c2c",
+             "P="+(1/Math.pow(state.L,4)).toFixed(2));
+      label(ctx,"P ∝ 1/L⁴",x1-4,y0+10,"#fb7c2c",11,"right");
+      label(ctx,"E₁ ∝ 1/L",x1-4,y0+26,"#2fd4ee",11,"right");
+    } else if (d==="consciencia"){
+      axes(ctx,x0,y0,x1,y1,"L","sectores");
+      ctx.beginPath();
+      for (var i=0;i<=200;i++){
+        var L=0.5+(i/200)*2, k=sectorsFor(L);
+        var x=x0+(L-0.5)/2*(x1-x0), y=y1-(k/24)*(y1-y0);
+        if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle="#2fd4ee"; ctx.lineWidth=2.2; ctx.stroke();
+      marker(ctx,x0,y0,x1,y1,sectorsFor(state.L),24,"#e9b84c",sectorsFor(state.L)+" sectores");
+      label(ctx,"144 estados → k clases",x0+6,y0+10,"#93b8c2",11,"left");
+    } else if (d==="energia"){
+      axes(ctx,x0,y0,x1,y1,"L","E, F (norm.)");
+      curve(ctx,x0,y0,x1,y1,function(L){return 21/L;},"#ffbe5a",false,45);
+      curve(ctx,x0,y0,x1,y1,function(L){return 21/(L*L);},"#fb7c2c",true,45);
+      marker(ctx,x0,y0,x1,y1,21/state.L,45,"#ffbe5a","E="+(21/state.L).toFixed(1));
+      label(ctx,"E = 21/L",x1-4,y0+10,"#ffbe5a",11,"right");
+      label(ctx,"F = −dE/dL = 21/L²",x1-4,y0+26,"#fb7c2c",11,"right");
+    } else if (d==="forma"){
+      axes(ctx,x0,y0,x1,y1,"espejo","det");
+      var yPlus=y0+(y1-y0)*0.22, yMinus=y0+(y1-y0)*0.78, yZero=(yPlus+yMinus)/2;
+      ctx.strokeStyle="rgba(147,184,194,0.35)";
+      ctx.beginPath(); ctx.moveTo(x0,yZero); ctx.lineTo(x1,yZero); ctx.stroke();
+      ctx.strokeStyle="#2fd4ee"; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.moveTo(x0+14,yPlus); ctx.lineTo((x0+x1)/2-8,yPlus); ctx.stroke();
+      ctx.strokeStyle="#fb7c2c";
+      ctx.beginPath(); ctx.moveTo((x0+x1)/2+8,yMinus); ctx.lineTo(x1-14,yMinus); ctx.stroke();
+      var mx = state.mirror ? (x0+x1)/2+54 : (x0+x1)/2-54;
+      var my = state.mirror ? yMinus : yPlus;
+      ctx.beginPath(); ctx.arc(mx,my,6,0,Math.PI*2);
+      ctx.fillStyle=state.mirror?"#fb7c2c":"#2fd4ee"; ctx.fill();
+      label(ctx,"det = +1 (original)",x0+16,yPlus-16,"#2fd4ee",11.5,"left");
+      label(ctx,"det = −1 (espejo)",x1-16,yMinus+18,"#fb7c2c",11.5,"right");
+      label(ctx,"|det| = 1: la forma no se deforma, solo se orienta", (x0+x1)/2, y1-8, "#93b8c2", 11);
+    }
+  }
+
+  /* ============ contenido por disciplina ============ */
+  var INFO = {
+    genesis:{
+      title:"Génesis — nacimiento desde el protoespaciotiempo", badge:"MODELO", badgeClass:"modelo",
+      formula:"protoespaciotiempo → frontera → sector → modos → proyección observable",
+      info:'<div class="formula-box">0 protoespaciotiempo → 1 frontera <span class="g">Γ_B</span> → 2 sector <span class="g">Γ_B(0) = 1_B</span><br>→ 3 modos sin(nπx/L) → 4 <span class="o">π_obs</span> proyección observable</div>'
+        +'<p>La secuencia núcleo del manifold: la <b>extracción y nacimiento del fenómeno desde el protoespaciotiempo</b>. Primero no hay nada que contar; se extrae la frontera, nace el sector con identidad, aparecen los modos y solo entonces hay algo que proyectar al mundo.</p>'
+        +'<p>Arrastra la etapa o reprodúcela. Cada disciplina de arriba es una <b>lectura de una etapa</b>: geometría e identidad, vacío y modos, cociente y sector, energía del espectro, forma y orientación.</p>',
+      foot:"<b>Lee la secuencia:</b> protoespaciotiempo sin frontera → anillo dorado que se extrae y se cierra → sector 1_B → barras de modos → sombra sobre el plano observable.",
+      graphCap:"Nacimiento por etapa: la frontera extraída (dorado) precede al sector 1_B, que precede a los modos (cian), que preceden a la proyección observable π_obs (naranja). El orden es la tesis."
+    },
+    geometria:{
+      title:"Geometría — toro de Clifford", badge:"MODELO", badgeClass:"modelo",
+      formula:"p(u,v) = (L·cos u, L·sin u, cos v, sin v)/√(L²+1) ∈ S³",
+      info:'<div class="formula-box">p(u,v) = (<span class="g">L·cos u, L·sin u</span>, cos v, sin v)/√(L²+1)<br>En L = 1: (cos u, sin u, cos v, sin v)/√2 — Clifford exacto<br><span class="g">Γ_B(0) = 1_B</span> · la frontera forma el sector</div>'
+        +'<p>Cada punto cumple la ecuación del toro en <b>S³</b>, rota en 4D (planos XW e YZ) y se proyecta. El anillo <b>dorado</b> es la frontera B cerrándose; el punto <b>naranja</b> es el vértice distinguido, el que mira.</p>'
+        +'<p>Mover L no rompe la esfera —<b>r₁² + r₂² = 1 siempre</b>— pero cambia el balance entre los dos círculos: eso es la frontera formando un sector distinto.</p>',
+      foot:"<b>Lee la imagen:</b> dorado = frontera B · naranja = vértice distinguido · cian = superficie. Prueba la vista <b>Cenital</b> para el mandala y la <b>Inclinada</b> para el toroide con volumen.",
+      graphCap:"Radios de los dos círculos del toro según L. Se cruzan en L = 1 (Clifford, r₁ = r₂ = 1/√2) y su suma de cuadrados es 1: el punto nunca sale de S³."
+    },
+    vacio:{
+      title:"Vacío cuántico — cavidad tipo Casimir", badge:"HIPÓTESIS", badgeClass:"hipotesis",
+      formula:"modos sin(nπx/L) · Eₙ ∝ n/L · P = −π²ħc/(240L⁴)",
+      info:'<div class="formula-box">ψₙ(x) = sin(<span class="g">nπx/L</span>), n = 1, 2, 3, …<br>Eₙ ∝ n/L &nbsp;·&nbsp; P<sub>Casimir</sub> = −π²ħc/(240<span class="o">L⁴</span>)</div>'
+        +'<p>La frontera (las placas doradas) <b>selecciona qué modos caben</b>: solo sobreviven los que se anulan en ambas paredes. Al acercar las placas, cada modo cuesta más energía y la presión crece como 1/L⁴.</p>'
+        +'<p>Esto conecta con el teorema de cavidad finita del núcleo Lean —la frontera mueve la suma de modos— pero la identificación con el vacío cuántico real es <b>hipótesis</b>, no teorema.</p>',
+      foot:"<b>Lee la imagen:</b> nodos dorados sobre el eje, flechas naranjas = presión hacia adentro. Baja L a 0.5 y mira la presión multiplicarse por 16.",
+      graphCap:"Presión normalizada ∝ 1/L⁴ (naranja) frente a la energía del primer modo ∝ 1/L (cian, discontinua). La presión es mucho más sensible a la frontera que cada modo por separado."
+    },
+    consciencia:{
+      title:"Consciencia — cociente a sector", badge:"HIPÓTESIS", badgeClass:"hipotesis",
+      formula:"State / ≈ₛ ≅ Sector · Γ_B(0) = 1_B",
+      info:'<div class="formula-box">State / <span class="g">≈ₛ</span> ≅ Sector<br>estados equivalentes → una sola clase: el sector</div>'
+        +'<p>144 estados se agrupan por la equivalencia ≈ₛ y colapsan a sus <b>clases</b>: lo que queda tras el cociente es el sector, el anillo dorado. La animación va y viene entre «antes» y «después» del cociente.</p>'
+        +'<p>El isomorfismo del cociente sí está probado en el núcleo Lean; leerlo como modelo de la consciencia —muchos estados, una experiencia-sector— es <b>hipótesis interpretativa</b>.</p>',
+      foot:"<b>Lee la imagen:</b> cada color es una clase de equivalencia. Sube L y la frontera resuelve más sectores; bájalo y la experiencia se comprime en pocas clases.",
+      graphCap:"Número de sectores que la frontera resuelve según L (modelo ilustrativo: k ≈ 8L, acotado entre 4 y 24). Más frontera, más distinciones; menos frontera, más compresión."
+    },
+    energia:{
+      title:"Energía — suma de modos", badge:"MODELO", badgeClass:"modelo",
+      formula:"E(L) = Σₙ n/L = 21/L (n = 1…6) · F = −dE/dL",
+      info:'<div class="formula-box">Eₙ ∝ n/L &nbsp;·&nbsp; E(L) = Σₙ₌₁⁶ n/L = <span class="g">21/L</span><br>F = −dE/dL = 21/L²</div>'
+        +'<p>Las partículas doradas recorren el toro con velocidad ∝ 1/L: una frontera pequeña obliga a los modos a oscilar rápido y la energía total sube. La derivada de esa energía respecto a L es una <b>fuerza</b> que tira de la frontera.</p>'
+        +'<p>Suma finita con corte en n = 6, como la cavidad finita del núcleo Lean: sin regularización infinita ni trucos.</p>',
+      foot:"<b>Lee la imagen:</b> brillo = amplitud del modo n elegido. Cambia n en los controles y L para ver cómo se reparte la energía.",
+      graphCap:"Energía total de los seis primeros modos, E = 21/L (dorado), y la fuerza asociada F = 21/L² (naranja discontinua): mover la frontera cuesta trabajo."
+    },
+    forma:{
+      title:"Forma platónica — quiralidad", badge:"MODELO + HIPÓTESIS", badgeClass:"mixto",
+      formula:"det(M) = ±1 · V = det/6 · espejo: x → −x",
+      info:'<div class="formula-box">espejo: x → <span class="o">−x</span> &nbsp;·&nbsp; det pasa de <span class="g">+1</span> a <span class="o">−1</span><br>|det| = 1 siempre: forma intacta, orientación invertida</div>'
+        +'<p>El tetraedro regular —la forma platónica más simple— flota sobre el toro. Activa el <b>espejo quiral</b>: la figura es congruente consigo misma, pero su volumen orientado cambia de signo. Ninguna rotación logra eso; solo el espejo.</p>'
+        +'<p>La quiralidad con determinante entero está probada en el núcleo Lean (<b>modelo</b>); leer la forma como arquetipo platónico del sector es <b>hipótesis</b>.</p>',
+      foot:"<b>Lee la imagen:</b> vértice naranja = A, el distinguido. Con el espejo activo, A y su imagen intercambian lado y det = −1.",
+      graphCap:"El determinante solo toma dos valores: +1 (original) y −1 (espejo). No hay camino continuo entre ellos sin deformar la forma: la quiralidad es discreta."
+    }
+  };
+
+  var el = function(id){ return document.getElementById(id); };
+  function applyInfo(){
+    var info = INFO[state.disc];
+    el("stageTitle").textContent = info.title;
+    el("stageFormula").textContent = info.formula;
+    el("pcTitle").textContent = info.title + "  ·  " + info.badge;
+    el("pcFormula").textContent = info.formula;
+    var badge = el("infoBadge");
+    badge.textContent = info.badge;
+    badge.className = "badge " + info.badgeClass;
+    el("infoText").innerHTML = info.info;
+    // la formula-box ya va dentro de info; se oculta la caja separada
+    el("infoFormula").style.display = "none";
+    el("stageFoot").innerHTML = info.foot;
+    el("graphCap").textContent = info.graphCap;
+  }
+
+  function updateReadouts(){
+    el("roL").textContent = state.L.toFixed(2);
+    el("roE1").textContent = (1/state.L).toFixed(2);
+    el("roP").textContent = (1/Math.pow(state.L,4)).toFixed(2);
+    el("roSec").textContent = sectorsFor(state.L);
+    el("roDet").textContent = state.mirror ? "−1" : "+1";
+    el("outL").textContent = state.L.toFixed(2);
+    el("outSpeed").textContent = state.speed.toFixed(2).replace(/0$/,"") + "×";
+    el("outN").textContent = "n = " + state.n;
+  }
+
+  /* ============ controles ============ */
+  document.querySelectorAll(".tab").forEach(function(tab){
+    tab.addEventListener("click", function(){
+      document.querySelectorAll(".tab").forEach(function(t){ t.setAttribute("aria-selected","false"); });
+      tab.setAttribute("aria-selected","true");
+      state.disc = tab.getAttribute("data-disc");
+      applyInfo(); updateReadouts();
+    });
+  });
+  el("ctlL").addEventListener("input", function(e){ state.L = parseFloat(e.target.value); updateReadouts(); });
+  el("ctlSpeed").addEventListener("input", function(e){ state.speed = parseFloat(e.target.value); updateReadouts(); });
+  el("ctlN").addEventListener("input", function(e){ state.n = parseInt(e.target.value,10); updateReadouts(); });
+  document.querySelectorAll("[data-proj]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("[data-proj]").forEach(function(b){ b.setAttribute("aria-pressed","false"); });
+      btn.setAttribute("aria-pressed","true");
+      state.proj = btn.getAttribute("data-proj");
+    });
+  });
+  var btnMirror = el("btnMirror"), btnPause = el("btnPause");
+  btnMirror.addEventListener("click", function(){
+    state.mirror = !state.mirror;
+    btnMirror.setAttribute("aria-pressed", String(state.mirror));
+    btnMirror.textContent = state.mirror ? "Espejo quiral activo (det = −1)" : "Espejo quiral (x → −x)";
+    updateReadouts();
+  });
+  function syncPause(){
+    btnPause.setAttribute("aria-pressed", String(state.paused));
+    btnPause.textContent = state.paused ? "Reanudar" : "Pausar";
+  }
+  btnPause.addEventListener("click", function(){ state.paused = !state.paused; syncPause(); });
+  syncPause();
+
+  /* ============ secuencia de génesis: scrub + play ============ */
+  var chipsBox = el("stageChips"), chipBtns = [];
+  STAGES.forEach(function(st, i){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = '<span class="n">ETAPA '+i+'</span>' + st.name;
+    b.setAttribute("aria-pressed", i===2 ? "true" : "false");
+    b.addEventListener("click", function(){ setStage(i, true); });
+    chipsBox.appendChild(b); chipBtns.push(b);
+  });
+  function activateDisc(name){
+    document.querySelectorAll(".tab").forEach(function(t){
+      t.setAttribute("aria-selected", t.getAttribute("data-disc")===name ? "true" : "false");
+    });
+    state.disc = name; applyInfo(); updateReadouts();
+  }
+  function syncStageUI(){
+    var idx = Math.round(state.stage), st = STAGES[idx];
+    el("stageNowTitle").textContent = "Etapa " + idx + " · " + st.name;
+    el("stageNowFormula").textContent = st.formula;
+    el("stageNowDesc").textContent = st.desc;
+    chipBtns.forEach(function(b,i){ b.setAttribute("aria-pressed", i===idx ? "true" : "false"); });
+    var slider = el("ctlStage");
+    if (document.activeElement !== slider) slider.value = state.stage;
+  }
+  function setStage(v, jump){
+    state.stage = Math.max(0, Math.min(4, v));
+    if (state.disc !== "genesis") activateDisc("genesis");
+    syncStageUI();
+  }
+  el("ctlStage").addEventListener("input", function(e){
+    state.stagePlaying = false; syncStagePlay();
+    setStage(parseFloat(e.target.value), true);
+  });
+  var btnStagePlay = el("btnStagePlay");
+  function syncStagePlay(){
+    btnStagePlay.textContent = state.stagePlaying ? "❚❚ Pausar secuencia" : "▶ Reproducir secuencia";
+  }
+  btnStagePlay.addEventListener("click", function(){
+    if (!state.stagePlaying && state.stage >= 3.99) state.stage = 0;
+    state.stagePlaying = !state.stagePlaying;
+    if (state.stagePlaying && state.disc !== "genesis") activateDisc("genesis");
+    if (state.stagePlaying) state.paused = false, syncPause();
+    syncStagePlay(); syncStageUI();
+  });
+
+  /* ============ proyección y exportación ============ */
+  function enterPresent(){
+    document.body.classList.add("presenting");
+    resize();
+    var root = document.documentElement;
+    if (root.requestFullscreen){
+      var p = root.requestFullscreen();
+      if (p && p.catch) p.catch(function(){});
+    }
+  }
+  function exitPresent(){
+    document.body.classList.remove("presenting");
+    if (document.fullscreenElement && document.exitFullscreen){
+      var p = document.exitFullscreen();
+      if (p && p.catch) p.catch(function(){});
+    }
+    setTimeout(resize, 60);
+  }
+  el("btnPresent").addEventListener("click", enterPresent);
+  el("exitPresent").addEventListener("click", exitPresent);
+  document.addEventListener("fullscreenchange", function(){
+    if (!document.fullscreenElement && document.body.classList.contains("presenting")){
+      document.body.classList.remove("presenting");
+      setTimeout(resize, 60);
+    }
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && document.body.classList.contains("presenting")) exitPresent();
+    if (e.key === " " && e.target === document.body){ e.preventDefault(); state.paused=!state.paused; syncPause(); }
+  });
+
+  function download(blob, name){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }
+  el("btnPng").addEventListener("click", function(){
+    // compone escenario + pie con título y fórmula para proyectar/compartir
+    var out = document.createElement("canvas");
+    out.width = stage.width; out.height = stage.height + Math.round(110*DPR);
+    var c = out.getContext("2d");
+    c.fillStyle = "#010507"; c.fillRect(0,0,out.width,out.height);
+    c.drawImage(stage,0,0);
+    c.fillStyle = "#e6f6f9";
+    c.font = "600 "+Math.round(26*DPR)+"px Georgia,serif";
+    c.fillText(INFO[state.disc].title + "  ·  " + INFO[state.disc].badge, 28*DPR, stage.height + 44*DPR);
+    c.fillStyle = "#e9b84c";
+    c.font = Math.round(20*DPR)+"px ui-monospace,Menlo,monospace";
+    c.fillText(INFO[state.disc].formula + "   ·   L = " + state.L.toFixed(2) +
+               "   ·   Γ_B(0) = 1_B", 28*DPR, stage.height + 80*DPR);
+    if (out.toBlob) out.toBlob(function(b){ if(b) download(b, "voidground-"+state.disc+"-L"+state.L.toFixed(2)+".png"); }, "image/png");
+  });
+  el("btnCsv").addEventListener("click", function(){
+    var rows = ["L,r1,r2,E1_1_sobre_L,presion_1_sobre_L4,E_total_21_sobre_L,F_21_sobre_L2,sectores,det"];
+    for (var i=0;i<=40;i++){
+      var L = 0.5 + i*0.05, d = Math.sqrt(L*L+1);
+      rows.push([L.toFixed(2),(L/d).toFixed(6),(1/d).toFixed(6),(1/L).toFixed(6),
+                 (1/Math.pow(L,4)).toFixed(6),(21/L).toFixed(6),(21/(L*L)).toFixed(6),
+                 sectorsFor(L), state.mirror?-1:1].join(","));
+    }
+    download(new Blob([rows.join("\n")+"\n"],{type:"text/csv"}),
+             "voidground-proyeccion-"+state.disc+".csv");
+  });
+
+  /* ============ bucle principal ============ */
+  var last = performance.now(), frame = 0;
+  function loop(now){
+    var dt = Math.min(0.05, (now-last)/1000); last = now;
+    if (!state.paused) state.t += dt * state.speed;
+    if (state.stagePlaying && !state.paused){
+      state.stage += dt * 0.45;
+      if (state.stage >= 4){ state.stage = 4; state.stagePlaying = false; syncStagePlay(); }
+      syncStageUI();
+    }
+    sctx.clearRect(0,0,W,H);
+    VIEWS[state.disc](sctx);
+    drawGraph();
+    if ((frame++ % 12) === 0) updateReadouts();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  applyInfo();
+  syncStageUI();
+  updateReadouts();
+  // re-medir tras cargar fuentes/layout
+  setTimeout(resize, 120);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

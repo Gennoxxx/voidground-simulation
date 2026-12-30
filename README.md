@@ -1,6 +1,8 @@
-# Voidground Simulation
+# WK Research · Voidground Simulation
 
-Interactive projection of the Voidground manifold: birth of the phenomenon from proto-spacetime, boundary formation, sector identity, cavity modes, chirality. Toy model from Lean core v2; not a proof of Casimir or consciousness.
+Simulación proyectable de Voidground (∅) = 1 — génesis desde el protoespaciotiempo, toro de Clifford, modos de cavidad y cuatro pilares: Energía, Tiempo, Gravedad, Electromagnetismo.
 
-Paper DOI: 10.5281/zenodo.25807271
-Licence: CC BY-NC-SA 4.0
+- Paper: https://doi.org/10.5281/zenodo.25807271
+- Autor: Marcos Genaro Mendoza Morales, ORCID 0009-0009-1664-3864
+- Licencia: CC BY-NC-SA 4.0
+- Sitio: https://voidground.waynekapital.lat/ (GitHub Pages)
